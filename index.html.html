@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Gastos Mensal</title>
+    <!-- Tailwind CSS CDN para estilização moderna e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para a criação do gráfico de pizza -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        /* Estilo para a fonte principal */
+        body {
+            font-family: 'Inter', sans-serif; 
+        }
+        /* Classe para os campos de input, garantindo consistência visual */
+        .form-input {
+            @apply mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-olive-300 focus:ring focus:ring-olive-200 focus:ring-opacity-50 transition ease-in-out duration-150;
+        }
+        /* Estilo padrão para botões */
+        .btn {
+            @apply font-semibold py-2 px-4 rounded-md transition ease-in-out duration-150;
+        }
+        /* Estilo do botão principal (primário) */
+        .btn-primary {
+            @apply bg-olive-900 text-white hover:bg-olive-950 focus:outline-none focus:ring-2 focus:ring-olive-800 focus:ring-offset-2;
+        }
+        /* Estilo do botão secundário (para edição, por exemplo) */
+        .btn-secondary {
+            @apply bg-gray-200 text-gray-800 hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2;
+        }
+        /* Estilo do botão de perigo (para remover) */
+        .btn-danger {
+            @apply bg-red-500 text-white hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2;
+        }
+        /* Estilo para botões pequenos */
+        .btn-sm {
+            @apply py-1 px-2 text-xs;
+        }
+        /* Estilo para a célula de ações da tabela em telas pequenas */
+        .actions-cell {
+            @apply flex justify-end items-center space-x-1;
+        }
+        /* Container do gráfico, garantindo que ele seja responsivo */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: auto;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        /* Customizando a barra de rolagem para um visual mais limpo */
+        #listaDespesasContainer::-webkit-scrollbar {
+            width: 8px;
+        }
+        #listaDespesasContainer::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        #listaDespesasContainer::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        #listaDespesasContainer::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        /* Estilo para a modal de confirmação */
+        .modal {
+            @apply fixed inset-0 z-50 overflow-y-auto bg-gray-600 bg-opacity-50 flex items-center justify-center p-4;
+        }
+        .modal-content {
+            @apply bg-white rounded-lg shadow-xl p-6 w-full max-w-sm;
+        }
+        /* Estilo para o botão de status, ajustando a fonte e o padding para caber o texto */
+        .status-btn {
+            @apply w-auto h-8 rounded-md text-white font-bold text-xs p-2 whitespace-nowrap flex items-center justify-center;
+            min-width: 80px; /* Garante que o texto caiba bem */
+        }
+    </style>
+    <!-- Configuração do Tailwind CSS para usar uma nova cor chamada 'olive' -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'olive': {
+                            '50': '#f8f8f2',
+                            '100': '#ebebdc',
+                            '200': '#d9d9bd',
+                            '300': '#c2c299',
+                            '400': '#acac7a',
+                            '500': '#96965d',
+                            '600': '#858553',
+                            '700': '#737346',
+                            '800': '#616139',
+                            '900': '#4d4d29',
+                            '950': '#36361a',
+                        },
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Fonte Inter do Google Fonts para aprimorar a tipografia -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-5xl">
+
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl sm:text-4xl font-bold text-olive-900">Controle Financeiro</h1>
+        </header>
+        <main class="space-y-6">
+            <!-- Card de Soldo -->
+            <section class="bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-xl font-semibold text-olive-800 mb-4">🪖 Soldo</h2>
+                <p class="text-sm text-gray-600 mb-2">Informe seu soldo mensal para começar a planejar:</p>
+                <div class="space-y-2">
+                    <div>
+                        <label for="salarioMensal" class="block text-sm font-medium text-gray-700">Soldo(R$):</label>
+                        <input type="number" id="salarioMensal" name="salarioMensal" placeholder="Ex: 3000" class="form-input">
+                        <p id="salarioError" class="text-xs text-red-500 mt-1 hidden"></p>
+                    </div>
+                    <button type="button" id="atualizarRendaBtn" class="btn btn-primary w-full py-2">Adicionar Soldo</button>
+                </div>
+            </section>
+
+            <!-- Card de Resumo Financeiro -->
+            <section class="bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-xl font-semibold text-olive-800 mb-4">📊 Resumo Financeiro</h2>
+                <p class="text-sm text-gray-600 mb-4">Acompanhe em tempo real a sua situação financeira: seu soldo, o total já gasto e o quanto ainda resta este mês.</p>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-700">Soldo Informado:</span>
+                        <span id="displaySalario" class="font-semibold text-lg text-green-600">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-700">Total de Despesas:</span>
+                        <span id="displayTotalDespesas" class="font-semibold text-lg text-red-600">R$ 0,00</span>
+                    </div>
+                    <hr class="my-2 border-gray-200">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-700 font-bold text-lg">Soldo Restante:</span>
+                        <span id="displaySaldoRestante" class="font-bold text-xl text-olive-900">R$ 0,00</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Seção de Adicionar/Editar Despesa -->
+            <section id="formSection" class="bg-white p-6 rounded-xl shadow-lg">
+                <h2 id="formTitle" class="text-xl font-semibold text-olive-800 mb-4">💸 Adicionar Nova Despesa</h2>
+                <p id="formDescription" class="text-sm text-gray-600 mb-4">Registre cada uma de suas despesas. Detalhar seus gastos ajuda a entender para onde seu dinheiro está indo.</p>
+                <form id="formAdicionarDespesa" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+                    <input type="hidden" id="editingExpenseId" name="editingExpenseId">
+                    <div>
+                        <label for="tipoDespesa" class="block text-sm font-medium text-gray-700">Tipo de Despesa:</label>
+                        <input type="text" id="tipoDespesa" name="tipoDespesa" placeholder="Ex: Alimentação" class="form-input" required>
+                    </div>
+                    <div class="sm:col-span-2 md:col-span-1">
+                        <label for="descricaoDespesa" class="block text-sm font-medium text-gray-700">Descrição (Opcional):</label>
+                        <input type="text" id="descricaoDespesa" name="descricaoDespesa" placeholder="Ex: Almoço com amigos" class="form-input">
+                    </div>
+                    <div>
+                        <label for="valorDespesa" class="block text-sm font-medium text-gray-700">Valor (R$):</label>
+                        <input type="number" id="valorDespesa" name="valorDespesa" placeholder="Ex: 25.50" step="0.01" class="form-input" required>
+                    </div>
+                    <div class="md:col-start-4 flex flex-col space-y-2 sm:space-y-0 sm:flex-row sm:space-x-2">
+                         <button type="button" id="cancelEditBtn" class="btn btn-secondary w-full hidden">Cancelar Edição</button>
+                        <button type="submit" id="submitDespesaBtn" class="btn btn-primary w-full">Adicionar Despesa</button>
+                    </div>
+                </form>
+            </section>
+            
+            <!-- Card de Lista de Despesas -->
+            <section class="bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-xl font-semibold text-olive-800 mb-4">📋 Lista de Despesas</h2>
+                <p class="text-sm text-gray-600 mb-4">Veja todas as suas despesas lançadas. Se precisar corrigir algo, você pode editar ou remover um lançamento aqui.</p>
+                <div id="listaDespesasContainer" class="max-h-96 overflow-y-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50 sticky top-0">
+                            <tr>
+                                <th scope="col" class="table-cell text-left text-xs font-medium text-gray-500 uppercase tracking-wider p-2">Tipo</th>
+                                <th scope="col" class="table-cell text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell p-2">Descrição</th>
+                                <th scope="col" class="table-cell text-left text-xs font-medium text-gray-500 uppercase tracking-wider p-2">Valor</th>
+                                <th scope="col" class="table-cell text-left text-xs font-medium text-gray-500 uppercase tracking-wider p-2">Status</th>
+                                <th scope="col" class="table-cell text-left text-xs font-medium text-gray-500 uppercase tracking-wider p-2">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corpoTabelaDespesas" class="bg-white divide-y divide-gray-200">
+                            <tr id="linhaSemDespesas">
+                                <td colspan="5" class="table-cell text-center text-gray-500 py-4">Nenhuma despesa adicionada ainda.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                 <!-- Confirmação de remoção exibida abaixo da lista de despesas -->
+                 <div id="confirmacaoRemocaoContainer" class="hidden p-4 mt-4 bg-red-100 border border-red-400 text-red-700 rounded-lg" role="alert">
+                     <p class="font-bold">Tem certeza?</p>
+                     <p class="text-sm">Esta ação não pode ser desfeita.</p>
+                     <div class="flex justify-end space-x-2 mt-4">
+                         <button id="cancelarRemocaoBtn" class="btn btn-secondary btn-sm">Cancelar</button>
+                         <button id="confirmarRemocaoBtn" class="btn btn-danger btn-sm">Remover</button>
+                     </div>
+                 </div>
+            </section>
+
+            <!-- Card de Gráfico de Despesas -->
+            <section class="bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-xl font-semibold text-olive-800 mb-4">📊 Visualização dos Gastos</h2>
+                <p class="text-sm text-gray-600 mb-4">Este gráfico mostra como suas despesas estão distribuídas por categoria, te ajudando a identificar os maiores focos de gastos.</p>
+                <div class="chart-container">
+                    <canvas id="graficoDespesas"></canvas>
+                </div>
+                <p id="mensagemGraficoVazio" class="text-center text-gray-500 mt-4 hidden">Adicione despesas para ver o gráfico.</p>
+            </section>
+
+        </main>
+
+        <footer class="text-center mt-12 py-4 border-t border-gray-200">
+            <p class="text-sm text-gray-600">&copy; <span id="anoAtual"></span> Controle Financeiro.</p>
+        </footer>
+    </div>
+    
+    <!-- A modal de confirmação original foi removida do HTML -->
+    
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Seletores de elementos DOM para o resumo e soldo
+            const salarioMensalInput = document.getElementById('salarioMensal');
+            const atualizarRendaBtn = document.getElementById('atualizarRendaBtn');
+            const salarioError = document.getElementById('salarioError');
+            const displaySalario = document.getElementById('displaySalario');
+            const displayTotalDespesas = document.getElementById('displayTotalDespesas');
+            const displaySaldoRestante = document.getElementById('displaySaldoRestante');
+
+            // Seletores de elementos DOM para o formulário de despesas
+            const formAdicionarDespesa = document.getElementById('formAdicionarDespesa');
+            const editingExpenseIdInput = document.getElementById('editingExpenseId');
+            const tipoDespesaInput = document.getElementById('tipoDespesa');
+            const descricaoDespesaInput = document.getElementById('descricaoDespesa');
+            const valorDespesaInput = document.getElementById('valorDespesa');
+            const submitDespesaBtn = document.getElementById('submitDespesaBtn');
+            const cancelEditBtn = document.getElementById('cancelEditBtn');
+            const formTitle = document.getElementById('formTitle');
+            const formDescription = document.getElementById('formDescription');
+
+            // Seletores de elementos DOM para a tabela e o gráfico
+            const corpoTabelaDespesas = document.getElementById('corpoTabelaDespesas');
+            const linhaSemDespesas = document.getElementById('linhaSemDespesas');
+            const mensagemGraficoVazio = document.getElementById('mensagemGraficoVazio');
+
+            // Seletores de elementos DOM para a nova confirmação de remoção
+            const confirmacaoRemocaoContainer = document.getElementById('confirmacaoRemocaoContainer');
+            const cancelarRemocaoBtn = document.getElementById('cancelarRemocaoBtn');
+            const confirmarRemocaoBtn = document.getElementById('confirmarRemocaoBtn');
+            let idParaRemover = null;
+
+            // Variáveis de estado do aplicativo
+            let salario = 0;
+            let despesas = [];
+            let graficoDespesasInstance = null;
+
+            // Define o ano atual no rodapé
+            document.getElementById('anoAtual').textContent = new Date().getFullYear();
+            
+            /**
+             * Função para carregar os dados do localStorage ao iniciar a página.
+             */
+            function carregarDados() {
+                const salarioSalvo = localStorage.getItem('meuControleFinanceiro_salario');
+                const despesasSalvas = localStorage.getItem('meuControleFinanceiro_despesas');
+
+                if (salarioSalvo) {
+                    salario = parseFloat(salarioSalvo);
+                    salarioMensalInput.value = salario;
+                }
+                if (despesasSalvas) {
+                    despesas = JSON.parse(despesasSalvas);
+                }
+
+                atualizarResumo();
+                renderizarTabelaDespesas();
+                atualizarGraficoDespesas();
+            }
+
+            /**
+             * Função para salvar os dados no localStorage.
+             */
+            function salvarDados() {
+                localStorage.setItem('meuControleFinanceiro_salario', salario.toString());
+                localStorage.setItem('meuControleFinanceiro_despesas', JSON.stringify(despesas));
+            }
+            
+            /**
+             * Formata um número para o formato de moeda BRL.
+             * @param {number} valor - O valor a ser formatado.
+             * @returns {string} O valor formatado como moeda.
+             */
+            function formatarMoeda(valor) {
+                return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            }
+
+            // Event listener para o botão de adicionar/atualizar soldo
+            atualizarRendaBtn.addEventListener('click', () => {
+                const valorInput = parseFloat(salarioMensalInput.value);
+                if (isNaN(valorInput) || valorInput < 0) {
+                    salarioError.textContent = 'Valor inválido. Insira um número positivo.';
+                    salarioError.classList.remove('hidden');
+                } else {
+                    salarioError.classList.add('hidden');
+                    salarioError.textContent = '';
+                    salario = valorInput;
+                    atualizarResumo();
+                    salvarDados();
+                }
+            });
+            
+            // Event listener para limpar a mensagem de erro ao digitar
+            salarioMensalInput.addEventListener('input', () => {
+                if (!salarioError.classList.contains('hidden')) {
+                    salarioError.classList.add('hidden');
+                    salarioError.textContent = '';
+                }
+            });
+
+            /**
+             * Atualiza a seção de resumo financeiro (soldo, total de despesas, saldo restante).
+             */
+            function atualizarResumo() {
+                displaySalario.textContent = formatarMoeda(salario);
+                // Apenas soma o valor das despesas que não estão pagas
+                const totalDespesas = despesas.filter(despesa => !despesa.isPaid).reduce((acc, despesa) => acc + despesa.valor, 0);
+                displayTotalDespesas.textContent = formatarMoeda(totalDespesas);
+                const saldoRestante = salario - totalDespesas;
+                displaySaldoRestante.textContent = formatarMoeda(saldoRestante);
+
+                // Muda a cor do saldo restante com base no valor
+                displaySaldoRestante.classList.toggle('text-red-600', saldoRestante < 0);
+                displaySaldoRestante.classList.toggle('text-green-600', saldoRestante >= 0 && salario > 0);
+                displaySaldoRestante.classList.toggle('text-olive-900', saldoRestante >= 0 && salario === 0);
+            }
+
+            /**
+             * Renderiza a tabela de despesas com os dados atuais.
+             */
+            function renderizarTabelaDespesas() {
+                corpoTabelaDespesas.innerHTML = ''; 
+
+                if (despesas.length === 0) {
+                    corpoTabelaDespesas.appendChild(linhaSemDespesas);
+                    linhaSemDespesas.classList.remove('hidden');
+                    return;
+                }
+                linhaSemDespesas.classList.add('hidden');
+
+                despesas.forEach(despesa => {
+                    const linha = document.createElement('tr');
+                    linha.innerHTML = `
+                        <td class="table-cell text-sm text-gray-900 p-2">${despesa.tipo}</td>
+                        <td class="table-cell text-sm text-gray-500 hidden sm:table-cell p-2">${despesa.descricao || '-'}</td>
+                        <td class="table-cell text-sm text-gray-500 p-2">${formatarMoeda(despesa.valor)}</td>
+                        <td class="table-cell p-2">
+                            <button data-id="${despesa.id}" class="status-btn ${despesa.isPaid ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'}">
+                                ${despesa.isPaid ? 'PAGA' : 'NÃO PAGA'}
+                            </button>
+                        </td>
+                        <td class="table-cell text-sm actions-cell p-2 space-x-1 sm:space-x-2">
+                            <button data-id="${despesa.id}" class="btn btn-secondary btn-sm editar-despesa-btn">Editar</button>
+                            <button data-id="${despesa.id}" class="btn btn-danger btn-sm remover-despesa-btn">Remover</button>
+                        </td>
+                    `;
+                    corpoTabelaDespesas.appendChild(linha);
+                });
+
+                // Adiciona event listeners aos botões de remoção e edição
+                document.querySelectorAll('.remover-despesa-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        idParaRemover = e.target.dataset.id;
+                        confirmacaoRemocaoContainer.classList.remove('hidden');
+                    });
+                });
+                document.querySelectorAll('.editar-despesa-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const idParaEditar = e.target.dataset.id;
+                        iniciarEdicaoDespesa(idParaEditar);
+                    });
+                });
+                // Adiciona event listeners para os novos botões de status
+                document.querySelectorAll('.status-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const id = e.target.dataset.id;
+                        togglePaidStatus(id);
+                    });
+                });
+            }
+
+            // Event listeners para a modal de confirmação
+            cancelarRemocaoBtn.addEventListener('click', () => {
+                confirmacaoRemocaoContainer.classList.add('hidden');
+                idParaRemover = null;
+            });
+            confirmarRemocaoBtn.addEventListener('click', () => {
+                if (idParaRemover) {
+                    removerDespesa(idParaRemover);
+                    confirmacaoRemocaoContainer.classList.add('hidden');
+                    idParaRemover = null;
+                }
+            });
+
+            /**
+             * Configura o formulário para modo de adição ou edição.
+             * @param {string} modo - 'adicao' ou 'edicao'.
+             * @param {object} [despesa] - O objeto despesa a ser editado.
+             */
+            function setModoFormulario(modo, despesa = null) {
+                // Esconde a confirmação de remoção ao entrar no modo de edição
+                confirmacaoRemocaoContainer.classList.add('hidden');
+                
+                if (modo === 'edicao') {
+                    formTitle.textContent = '✏️ Editar Despesa';
+                    formDescription.textContent = 'Modifique os detalhes da despesa selecionada abaixo.';
+                    submitDespesaBtn.textContent = 'Salvar Alterações';
+                    submitDespesaBtn.classList.remove('btn-primary');
+                    submitDespesaBtn.classList.add('btn-secondary');
+                    cancelEditBtn.classList.remove('hidden');
+                    editingExpenseIdInput.value = despesa.id;
+                    tipoDespesaInput.value = despesa.tipo;
+                    descricaoDespesaInput.value = despesa.descricao;
+                    valorDespesaInput.value = despesa.valor;
+                    document.getElementById('formSection').scrollIntoView({ behavior: 'smooth' });
+                } else { // modo 'adicao'
+                    formTitle.textContent = '💸 Adicionar Nova Despesa';
+                    formDescription.textContent = 'Registre cada uma de suas despesas. Detalhar seus gastos ajuda a entender para onde seu dinheiro está indo.';
+                    submitDespesaBtn.textContent = 'Adicionar Despesa';
+                    submitDespesaBtn.classList.remove('btn-secondary');
+                    submitDespesaBtn.classList.add('btn-primary');
+                    cancelEditBtn.classList.add('hidden');
+                    editingExpenseIdInput.value = '';
+                    formAdicionarDespesa.reset();
+                }
+            }
+
+            /**
+             * Preenche o formulário com os dados de uma despesa para edição.
+             * @param {string} id - O ID da despesa a ser editada.
+             */
+            function iniciarEdicaoDespesa(id) {
+                const despesaParaEditar = despesas.find(d => d.id === id);
+                if (despesaParaEditar) {
+                    setModoFormulario('edicao', despesaParaEditar);
+                }
+            }
+
+            // Event listener para cancelar o modo de edição
+            cancelEditBtn.addEventListener('click', () => {
+                setModoFormulario('adicao');
+            });
+
+            // Event listener para o envio do formulário (adição ou edição)
+            formAdicionarDespesa.addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                const tipo = tipoDespesaInput.value.trim();
+                const descricao = descricaoDespesaInput.value.trim();
+                const valor = parseFloat(valorDespesaInput.value);
+                const idEmEdicao = editingExpenseIdInput.value;
+
+                let errorMsgElement = formAdicionarDespesa.querySelector('.form-error-msg');
+                if (errorMsgElement) errorMsgElement.remove();
+
+                if (tipo === '' || isNaN(valor) || valor <= 0) {
+                    errorMsgElement = document.createElement('p');
+                    errorMsgElement.classList.add('form-error-msg', 'text-red-500', 'text-sm', 'mt-2', 'md:col-span-5', 'text-center');
+                    errorMsgElement.textContent = 'Por favor, preencha o tipo e um valor válido para a despesa.';
+                    formAdicionarDespesa.appendChild(errorMsgElement);
+                    setTimeout(() => { if(errorMsgElement) errorMsgElement.remove(); }, 3000);
+                    return;
+                }
+
+                if (idEmEdicao) { // Modo de edição
+                    const index = despesas.findIndex(d => d.id === idEmEdicao);
+                    if (index !== -1) {
+                        despesas[index] = { ...despesas[index], tipo, descricao, valor };
+                    }
+                } else { // Modo de adição
+                    despesas.push({ id: crypto.randomUUID(), tipo, descricao, valor, isPaid: false });
+                }
+                
+                setModoFormulario('adicao'); 
+                tipoDespesaInput.focus();
+
+                atualizarResumo();
+                renderizarTabelaDespesas();
+                atualizarGraficoDespesas();
+                salvarDados();
+            });
+            
+            /**
+             * Remove uma despesa da lista.
+             * @param {string} id - O ID da despesa a ser removida.
+             */
+            function removerDespesa(id) {
+                if (editingExpenseIdInput.value === id) {
+                    setModoFormulario('adicao');
+                }
+                despesas = despesas.filter(despesa => despesa.id !== id);
+                atualizarResumo();
+                renderizarTabelaDespesas();
+                atualizarGraficoDespesas();
+                salvarDados();
+            }
+
+            /**
+             * Alterna o status de pagamento de uma despesa.
+             * @param {string} id - O ID da despesa para alternar.
+             */
+            function togglePaidStatus(id) {
+                const despesaIndex = despesas.findIndex(d => d.id === id);
+                if (despesaIndex !== -1) {
+                    despesas[despesaIndex].isPaid = !despesas[despesaIndex].isPaid;
+                    salvarDados();
+                    renderizarTabelaDespesas();
+                    atualizarResumo(); // Atualiza o resumo quando o status de pagamento muda
+                }
+            }
+
+            /**
+             * Atualiza o gráfico de pizza com os dados das despesas.
+             */
+            function atualizarGraficoDespesas() {
+                const ctx = document.getElementById('graficoDespesas').getContext('2d');
+                
+                if (despesas.length === 0) {
+                    mensagemGraficoVazio.classList.remove('hidden');
+                    if (graficoDespesasInstance) {
+                        graficoDespesasInstance.destroy();
+                        graficoDespesasInstance = null;
+                    }
+                    return;
+                }
+                mensagemGraficoVazio.classList.add('hidden');
+
+                const dadosAgrupados = despesas.reduce((acc, despesa) => {
+                    acc[despesa.tipo] = (acc[despesa.tipo] || 0) + despesa.valor;
+                    return acc;
+                }, {});
+
+                const tipos = Object.keys(dadosAgrupados);
+                const valores = Object.values(dadosAgrupados);
+
+                const coresBase = [
+                    '#556B2F', '#10b981', '#ef4444', '#f59e0b', '#3b82f6', '#8b5cf6', 
+                    '#ec4899', '#6b7280', '#d946ef', '#06b6d4', '#f97316', '#84cc16'
+                ];
+                const coresGrafico = tipos.map((_, i) => coresBase[i % coresBase.length]);
+
+                if (graficoDespesasInstance) {
+                    graficoDespesasInstance.data.labels = tipos;
+                    graficoDespesasInstance.data.datasets[0].data = valores;
+                    graficoDespesasInstance.data.datasets[0].backgroundColor = coresGrafico;
+                    graficoDespesasInstance.update();
+                } else {
+                    graficoDespesasInstance = new Chart(ctx, {
+                        type: 'pie',
+                        data: {
+                            labels: tipos,
+                            datasets: [{
+                                label: 'Distribuição de Despesas',
+                                data: valores,
+                                backgroundColor: coresGrafico,
+                                borderWidth: 1,
+                                borderColor: '#fff'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        boxWidth: 12,
+                                        padding: 15,
+                                        // Customiza os rótulos para melhor visualização em telas pequenas
+                                        generateLabels: function(chart) {
+                                            const data = chart.data;
+                                            if (data.labels.length && data.datasets.length) {
+                                                return data.labels.map(function(label, i) {
+                                                    const meta = chart.getDatasetMeta(0);
+                                                    const style = meta.controller.getStyle(i);
+                                                    let text = label;
+                                                    if (text.length > 20) {
+                                                        text = text.substring(0, 17) + '...';
+                                                    }
+                                                    return {
+                                                        text: text,
+                                                        fillStyle: style.backgroundColor,
+                                                        strokeStyle: style.borderColor,
+                                                        lineWidth: style.borderWidth,
+                                                        hidden: isNaN(data.datasets[0].data[i]) || meta.data[i].hidden,
+                                                        index: i
+                                                    };
+                                                });
+                                            }
+                                            return [];
+                                        }
+                                    }
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            let label = context.label || '';
+                                            if (label) {
+                                                label += ': ';
+                                            }
+                                            if (context.parsed !== null) {
+                                                label += formatarMoeda(context.parsed);
+                                            }
+                                            return label;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+            
+            // Carrega os dados salvos quando a página é carregada
+            carregarDados();
+        });
+    </script>
+</body>
+</html>
